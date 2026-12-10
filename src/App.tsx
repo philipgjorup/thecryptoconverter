@@ -9,11 +9,11 @@ import {
   type Kind,
   type Rates,
   convert,
-  fetchRates,
   formatAge,
   formatQuote,
   parseAmount,
   readCache,
+  sanitizeRates,
   writeCache,
 } from './market'
 import { NIGHT_PLATE, SPINE_LINE, SPINE_MARKS } from './decor'
@@ -214,29 +214,59 @@ const Spine = memo(function Spine() {
   )
 })
 
+const TOO_OLD = 'Prices are older than a day, so they are not shown.'
+
+async function fetchSheet(signal: AbortSignal): Promise<Rates> {
+  const res = await fetch('/api/rates', {
+    signal,
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
+  const body: unknown = await res.json().catch(() => null)
+  if (!res.ok) {
+    const message =
+      body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : 'Prices didn’t load'
+    throw new Error(message)
+  }
+  const clean = sanitizeRates(body)
+  if (!clean) throw new Error(TOO_OLD)
+  return clean
+}
+
 function PriceClock({
   fetchedAt,
   phase,
   source,
+  stale,
+  fault,
 }: {
   fetchedAt: number | null
   phase: 'loading' | 'ready' | 'error'
   source: Rates['source'] | null
+  stale: boolean
+  fault: string | null
 }) {
   const now = useSyncExternalStore(subscribeClock, readClock, () => 0)
 
   const backup = source === 'daily backup'
+  const aged = backup || stale || phase === 'error'
   const age = fetchedAt == null || now === 0 ? null : formatAge(fetchedAt, now)
-  const fresh =
-    phase === 'ready' && fetchedAt != null && !backup && (now === 0 || now - fetchedAt < 120_000)
+  const fresh = phase === 'ready' && !aged && fetchedAt != null && (now === 0 || now - fetchedAt < 120_000)
   const status = !fetchedAt
     ? phase === 'error'
-      ? 'Prices didn’t load'
+      ? (fault ?? 'Prices didn’t load')
       : 'Fetching prices'
     : backup
-      ? 'Daily backup'
-      : phase === 'error'
-        ? `Offline · saved ${age ?? 'just now'}`
+      ? age
+        ? `Daily backup, as of ${age}`
+        : 'Daily backup'
+      : aged
+        ? age
+          ? `As of ${age}`
+          : 'As of'
         : age
           ? `Updated ${age}`
           : 'Updated'
@@ -244,7 +274,7 @@ function PriceClock({
   return (
     <>
       <p>
-        <i className={fresh ? 'mark is-fresh' : backup ? 'mark is-stale' : 'mark'} aria-hidden="true" />
+        <i className={fresh ? 'mark is-fresh' : aged ? 'mark is-stale' : 'mark'} aria-hidden="true" />
         <span>{status}</span>
       </p>
       {source && <p className={backup ? 'source-name is-backup' : 'source-name'}>{backup ? 'Prices can be a day old' : source}</p>}
@@ -263,6 +293,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
   const wideReady = wide || alsoChoice !== null
   const [rates, setRates] = useState<Rates | null>(initialRates)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(initialRates ? 'ready' : 'loading')
+  const [fault, setFault] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [hot, setHot] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -319,22 +350,26 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
       if (!force && lastOk && Date.now() - lastOk < 15_000) return
       const mine = ++generation
       try {
-        const next = await fetchRates(controller.signal)
+        const next = await fetchSheet(controller.signal)
         if (stopped || mine !== generation) return
         lastOk = Date.now()
+        setFault(null)
         setRates(next)
         setPhase('ready')
         writeCache(next)
       } catch (error) {
         if (stopped || (error instanceof DOMException && error.name === 'AbortError')) return
         if (mine !== generation) return
+        const message = error instanceof Error ? error.message : ''
+        setFault(message === TOO_OLD ? message : null)
         if (initialRates) {
+          setRates((current) => (current ? { ...current, stale: true } : current))
           setPhase('error')
           return
         }
         const cached = readCache()
         if (cached) {
-          setRates(cached)
+          setRates({ ...cached, stale: true })
           setPhase('ready')
           return
         }
@@ -435,6 +470,8 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
               fetchedAt={rates?.fetchedAt ?? null}
               phase={phase}
               source={rates?.source ?? null}
+              stale={rates?.stale === true}
+              fault={fault}
             />
             <button type="button" onClick={() => window.dispatchEvent(new Event('rate:refresh'))}>
               Refresh
@@ -671,9 +708,25 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
             </p>
           )}
           <p>
-            {rates?.source === 'daily backup'
-              ? 'CoinGecko didn’t answer, so these are backup prices and can be a day old. TON and ZANO may be missing.'
-              : 'Prices come from CoinGecko.'}{' '}
+            {rates?.source === 'daily backup' ? (
+              'CoinGecko didn’t answer, so these are backup prices and can be a day old. TON and ZANO may be missing.'
+            ) : rates?.source === 'CoinLore' ? (
+              <>
+                Data provided by{' '}
+                <a href="https://www.coinlore.com/" target="_blank" rel="noopener noreferrer">
+                  CoinLore
+                </a>
+                .
+              </>
+            ) : (
+              <>
+                Powered by{' '}
+                <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">
+                  CoinGecko
+                </a>
+                .
+              </>
+            )}{' '}
             The amount stays in this browser and is not part of that request. Vercel Analytics counts
             the visit and does not receive the amount.
           </p>

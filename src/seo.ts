@@ -29,12 +29,12 @@ export const FAQ = [
   {
     question: 'Does the amount I type get uploaded?',
     answer:
-      'No. The amount stays in this browser. The page asks CoinGecko for public prices only, and that request does not include what you typed. There is no account and no wallet connection. Vercel Analytics counts the visit and does not receive the amount.',
+      'No. The amount stays in this browser. The page asks this site for public prices, and that request does not include what you typed. There is no account and no wallet connection. Vercel Analytics counts the visit and does not receive the amount.',
   },
   {
     question: 'Where do the crypto prices come from?',
     answer:
-      'CoinGecko, refreshed about once a minute. If CoinGecko does not answer, the sheet says daily backup and the figures can be a day old. Toncoin and Zano can be missing on that backup. The Colombian peso uses that daily dollar rate, because the minute-by-minute list has no peso.',
+      'CoinGecko, refreshed about once a minute. If CoinGecko does not answer, the sheet names the fallback. A daily backup can be a day old, and Toncoin and Zano can be missing on it. The Colombian peso uses that daily dollar rate when CoinGecko answers, because the minute-by-minute list has no peso. A figure older than a day is not shown.',
   },
 ] as const
 

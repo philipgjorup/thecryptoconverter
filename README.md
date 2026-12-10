@@ -16,7 +16,7 @@ There is no account and no wallet connection. The amount you type stays in this 
 
 Two things do leave the browser:
 
-- A public price list from CoinGecko. If CoinGecko does not answer, the page uses a daily public backup feed.
+- A request to this site for the public price list (`/api/rates`). The server then asks CoinGecko, or a fallback if CoinGecko does not answer. That request does not include the amount, and the visitor’s browser does not call CoinGecko.
 - A visit count from Vercel Analytics. That count does not include the amount.
 
 ## Harder to tamper with
@@ -27,9 +27,9 @@ To report a problem: [security.txt](https://www.thecryptoconverter.com/.well-kno
 
 ## Prices
 
-This uses CoinGecko’s public `simple/price` API with no API key. The page asks again about once a minute while it is open, and it skips a repeat if the last good answer was under 15 seconds ago.
+The server uses CoinGecko’s public `simple/price` API. A key is optional (`COINGECKO_API_KEY`). The page asks this site again about once a minute while it is open, and it skips a repeat if the last good answer was under 15 seconds ago. Where the prices come from, and what the terms allow, is written in `docs/RATES.md`.
 
-The number is CoinGecko’s aggregated price, not the last trade on one exchange. A small difference against Binance, Kraken, or another book is normal. The sheet shows the source and how long ago it was fetched. **CoinGecko** means the public API answered. **Daily backup** means it did not: a note across the sheet says the figures can be a day old, and Toncoin and Zano can be missing. The Colombian peso uses that same daily dollar rate even when CoinGecko answers, because the minute-by-minute list has no peso.
+The number is an aggregated price, not the last trade on one exchange. A small difference against Binance, Kraken, or another book is normal. The sheet shows the source and how long ago it was fetched. **CoinGecko** means that API answered. **CoinLore** means CoinGecko did not and the second source did. **Daily backup** means neither live source answered: a note across the sheet says the figures can be a day old, and Toncoin and Zano can be missing. The Colombian peso uses that same daily dollar rate even when CoinGecko answers, because the minute-by-minute list has no peso. A saved figure older than a day is not shown.
 
 To check a price, open the coin’s logo on a wide screen. It goes to that coin’s CoinGecko page. Satoshis open the Bitcoin page.
 

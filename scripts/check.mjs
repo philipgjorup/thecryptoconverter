@@ -80,6 +80,10 @@ for (const bit of ["script-src 'self'", "script-src-attr 'none'", "frame-ancesto
 }
 assert(!policy.includes("script-src 'unsafe-inline'"), 'scripts stay off unsafe-inline')
 assert(policy.includes('style-src \'self\' \'unsafe-inline\''), 'styles keep the inline exception')
+assert(policy.includes("connect-src 'self'"), 'prices stay on this origin')
+assert(!policy.includes('api.coingecko.com') && !policy.includes('jsdelivr'), 'the browser is not allowed to call the price hosts')
+assert(!fs.readFileSync('src/App.tsx', 'utf8').includes('api.coingecko.com'), 'the page does not call CoinGecko')
+assert(!fs.readFileSync('src/market.ts', 'utf8').includes('coingecko.com'), 'coin math does not fetch prices')
 const vercel = fs.readFileSync('vercel.json', 'utf8')
 assert(!vercel.includes('index.html'), 'unknown urls are not rewritten to the home page')
 assert(vercel.includes('sandbox'), 'logo files are sandboxed')

@@ -69,14 +69,9 @@ const FIAT_IDS = [
   'mxn', 'ars', 'cop', 'krw', 'inr', 'idr', 'thb', 'vnd', 'php', 'myr', 'sgd', 'hkd', 'twd',
 ] as const
 
-/** CoinGecko’s minute-by-minute list has no Colombian peso, so the peso uses the daily dollar rate. */
-const COP = 'cop'
-
 const COINGECKO_IDS: Record<string, string> = Object.fromEntries(
   COINS.flatMap((coin) => (coin.gecko ? [[coin.id, coin.gecko]] : [])),
 )
-
-const SATS_PER_BTC = 100_000_000
 
 export type Quote = Partial<Record<(typeof FIAT_IDS)[number], number>>
 
@@ -95,7 +90,6 @@ export type Rates = {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const CACHE_KEY = 'rate:prices:v1'
-const DAILY_USD = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json'
 
 export function parseAmount(raw: string): number {
   const s = raw.trim().replace(/[\s']/g, '')
@@ -249,123 +243,6 @@ function quoteFrom(value: unknown): Quote | null {
     if (price != null) quote[fiat] = price
   }
   return quote.usd == null ? null : quote
-}
-
-function withSats(coins: Rates['coins']): Rates['coins'] {
-  const btc = coins.btc
-  if (!btc) return coins
-  const sats: Quote = {}
-  for (const id of FIAT_IDS) {
-    const price = btc[id]
-    if (price != null) sats[id] = price / SATS_PER_BTC
-  }
-  return { ...coins, sats }
-}
-
-function pesoPerUsd(data: unknown): number | null {
-  if (!data || typeof data !== 'object') return null
-  const usd = (data as { usd?: Record<string, unknown> }).usd
-  return positive(usd?.cop)
-}
-
-function addPeso(coins: Rates['coins'], perUsd: number | null) {
-  if (perUsd == null) return
-  for (const quote of Object.values(coins)) {
-    if (!quote || quote.usd == null || quote[COP] != null) continue
-    const price = positive(quote.usd * perUsd)
-    if (price != null) quote[COP] = price
-  }
-}
-
-function fromCoinGecko(data: unknown, copPerUsd: number | null): Rates {
-  if (!data || typeof data !== 'object') throw new Error('empty')
-  const table = data as Record<string, Record<string, unknown>>
-  const coins: Rates['coins'] = {}
-  for (const [id, cgId] of Object.entries(COINGECKO_IDS)) {
-    const row = table[cgId]
-    if (!row) continue
-    const quote: Quote = {}
-    for (const fiat of FIAT_IDS) {
-      const price = positive(row[fiat])
-      if (price != null) quote[fiat] = price
-    }
-    if (quote.usd != null) coins[id] = quote
-  }
-  addPeso(coins, copPerUsd)
-  const next = withSats(coins)
-  const clean = sanitizeRates({ fetchedAt: Date.now(), source: 'CoinGecko', coins: next })
-  if (!clean) throw new Error('rejected')
-  return clean
-}
-
-function fromBackup(data: unknown): Rates {
-  if (!data || typeof data !== 'object') throw new Error('empty')
-  const usd = (data as { usd?: Record<string, unknown> }).usd
-  if (!usd) throw new Error('empty')
-  const perUsd: Record<string, number> = {}
-  for (const id of [...Object.keys(COINGECKO_IDS), ...FIAT_IDS]) {
-    if (id === 'sats') continue
-    const units = positive(usd[id])
-    if (units != null) perUsd[id] = units
-  }
-  perUsd.usd = 1
-  if (perUsd.btc == null) throw new Error('missing bitcoin')
-  const coins: Rates['coins'] = {}
-  for (const id of Object.keys(COINGECKO_IDS)) {
-    const units = perUsd[id]
-    if (units == null) continue
-    const quote: Quote = {}
-    for (const fiat of FIAT_IDS) {
-      const fiatPerUsd = perUsd[fiat]
-      if (fiatPerUsd != null) quote[fiat] = fiatPerUsd / units
-    }
-    if (quote.usd != null) coins[id] = quote
-  }
-  const next = withSats(coins)
-  const clean = sanitizeRates({ fetchedAt: Date.now(), source: 'daily backup', coins: next })
-  if (!clean) throw new Error('rejected')
-  return clean
-}
-
-async function fetchJson(url: string, parent: AbortSignal, ms = 8000): Promise<unknown> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), ms)
-  const onAbort = () => controller.abort()
-  if (parent.aborted) controller.abort()
-  else parent.addEventListener('abort', onAbort)
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { accept: 'application/json' },
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      cache: 'no-store',
-      redirect: 'follow',
-    })
-    if (!res.ok) throw new Error(String(res.status))
-    const type = res.headers.get('content-type') ?? ''
-    if (!type.toLowerCase().includes('application/json')) throw new Error('type')
-    return await res.json()
-  } finally {
-    clearTimeout(timer)
-    parent.removeEventListener('abort', onAbort)
-  }
-}
-
-export async function fetchRates(parent: AbortSignal): Promise<Rates> {
-  const ids = Object.values(COINGECKO_IDS).join(',')
-  const vs = FIAT_IDS.filter((id) => id !== COP).join(',')
-  const primary = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=${vs}`
-  try {
-    const [table, fx] = await Promise.all([
-      fetchJson(primary, parent),
-      fetchJson(DAILY_USD, parent).catch(() => null),
-    ])
-    return fromCoinGecko(table, pesoPerUsd(fx))
-  } catch (error) {
-    if (parent.aborted) throw error
-    return fromBackup(await fetchJson(DAILY_USD, parent))
-  }
 }
 
 export function readCache(): Rates | null {

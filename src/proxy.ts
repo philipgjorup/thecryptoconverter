@@ -8,8 +8,9 @@ import { NextResponse, type NextRequest } from 'next/server'
  * style-src still allows 'unsafe-inline' because the theme background is an
  * inline style (so the page is paper, not white, before the stylesheet) and
  * Next emits small style tags. Same exception the previous page needed.
- * connect-src allows CoinGecko and the daily backup feed. The amount is not
- * in those requests.
+ * connect-src is only this origin. Prices are fetched on the server, and the
+ * amount is not in that request. CoinGecko and the backup feed are not
+ * browser connections.
  * upgrade-insecure-requests is only added on https, so local http still loads.
  */
 function documentPolicy(nonce: string, https: boolean) {
@@ -23,7 +24,7 @@ function documentPolicy(nonce: string, https: boolean) {
     isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self' https://api.coingecko.com https://cdn.jsdelivr.net",
+    "connect-src 'self'",
     "frame-src 'none'",
     "frame-ancestors 'none'",
     "object-src 'none'",
