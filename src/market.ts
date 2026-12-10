@@ -142,10 +142,10 @@ export function convert(amount: number, from: string, to: string, rates: Rates):
   return amount * (b / a)
 }
 
-export function formatQuote(n: number, assetId: string): string {
+export function formatQuote(n: number, assetId: string, locale?: string): string {
   if (!Number.isFinite(n) || Math.abs(n) > 1e15) return '—'
   if (assetId === 'sats') {
-    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.round(n))
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.round(n))
   }
   const abs = Math.abs(n)
   const asset = ASSET_MAP[assetId]
@@ -180,7 +180,7 @@ export function formatQuote(n: number, assetId: string): string {
     min = 2
     max = 12
   }
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(locale, {
     minimumFractionDigits: min,
     maximumFractionDigits: max,
   }).format(n)

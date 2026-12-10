@@ -72,12 +72,19 @@ assert(sanitizeRates({ fetchedAt: Date.now(), source: 'CoinGecko', coins: { btc:
 assert(sanitizeRates({ fetchedAt: Date.now() + 1e10, source: 'CoinGecko', coins: { btc: { usd: 76028 } } }) === null, 'rejects a future stamp')
 assert(sanitizeRates({ fetchedAt: Date.now(), source: 'nope', coins: { btc: { usd: 76028 } } }) === null, 'rejects an unknown source')
 
-const policyFiles = ['vercel.json', 'vite.config.ts'].map((file) => fs.readFileSync(file, 'utf8'))
+const policy = fs.readFileSync('src/proxy.ts', 'utf8')
 for (const bit of ["script-src 'self'", "script-src-attr 'none'", "frame-ancestors 'none'", "object-src 'none'", "form-action 'none'"]) {
-  assert(policyFiles.every((text) => text.includes(bit)), `policy missing ${bit}`)
+  assert(policy.includes(bit), `policy missing ${bit}`)
 }
+assert(!policy.includes("script-src 'unsafe-inline'"), 'scripts stay off unsafe-inline')
+assert(policy.includes('style-src \'self\' \'unsafe-inline\''), 'styles keep the inline exception')
+const vercel = fs.readFileSync('vercel.json', 'utf8')
+assert(!vercel.includes('index.html'), 'unknown urls are not rewritten to the home page')
+assert(vercel.includes('sandbox'), 'logo files are sandboxed')
+assert(vercel.includes('immutable'), 'hashed assets are cached')
 assert(fs.existsSync('public/.well-known/security.txt'), 'security.txt')
-assert(fs.readFileSync('vercel.json', 'utf8').includes('sandbox'), 'logo files are sandboxed')
+assert(!fs.existsSync('index.html'), 'the hidden crawler copy is gone')
+assert(!fs.existsSync('public/sitemap.xml') && !fs.existsSync('public/robots.txt'), 'sitemap and robots are generated')
 
 const seoOut = path.join(os.tmpdir(), `rate-seo-${process.pid}.mjs`)
 await esbuild.build({
@@ -87,14 +94,33 @@ await esbuild.build({
   platform: 'node',
   outfile: seoOut,
 })
-const { FAQ, PAGE_TITLE, PAGE_DESCRIPTION } = await import(pathToFileURL(seoOut).href)
-const html = fs.readFileSync('index.html', 'utf8').replace(/\s+/g, ' ')
-assert(html.includes(PAGE_TITLE), 'title in html')
-assert(html.includes(PAGE_DESCRIPTION), 'description in html')
-assert(html.includes('id="about"') && html.includes('#about { display: none; }'), 'crawler copy is in the source and hidden')
+const { FAQ, PAGE_TITLE, PAGE_DESCRIPTION, META_DESCRIPTION, SITE_ORIGIN, pageJsonLd } = await import(pathToFileURL(seoOut).href)
+assert(PAGE_TITLE.length < 60, `title is ${PAGE_TITLE.length} characters`)
+assert(META_DESCRIPTION.length < 160, `description is ${META_DESCRIPTION.length} characters`)
+assert(PAGE_DESCRIPTION.length > META_DESCRIPTION.length, 'the on-page lead stays the full paragraph')
+assert(SITE_ORIGIN === 'https://www.thecryptoconverter.com', 'canonical host')
+const app = fs.readFileSync('src/App.tsx', 'utf8')
+const layout = fs.readFileSync('src/app/layout.tsx', 'utf8')
+const page = fs.readFileSync('src/app/page.tsx', 'utf8')
+assert(layout.includes('PAGE_TITLE') && layout.includes('META_DESCRIPTION'), 'title and description are in the layout')
+assert(page.includes('canonical:') && page.includes('SITE_ORIGIN') && page.includes('pageJsonLd'), 'home page sets the canonical and the graph')
+assert(app.includes('PAGE_DESCRIPTION') && app.includes('FAQ.map') && app.includes('<dt>'), 'the FAQ is on the page')
+assert(!app.includes('id="about"') && !layout.includes('#about'), 'no hidden duplicate')
+const graph = JSON.stringify(pageJsonLd())
+for (const type of ['WebSite', 'WebApplication', 'BreadcrumbList', 'FAQPage']) {
+  assert(graph.includes(`"${type}"`), `json-ld missing ${type}`)
+}
+assert(graph.includes(SITE_ORIGIN), 'json-ld uses the canonical host')
 for (const item of FAQ) {
-  assert(html.includes(item.question), `question missing: ${item.question}`)
-  assert(html.includes(item.answer), `answer missing: ${item.question}`)
+  assert(graph.includes(item.question), `question missing: ${item.question}`)
+  assert(graph.includes(item.answer), `answer missing: ${item.question}`)
+}
+for (const file of ['src/app/robots.ts', 'src/app/sitemap.ts']) {
+  assert(fs.readFileSync(file, 'utf8').includes('SITE_ORIGIN'), `${file} uses the canonical host`)
+}
+const robots = fs.readFileSync('src/app/robots.ts', 'utf8')
+for (const bot of ['Googlebot', 'Bingbot', 'DuckDuckBot', 'BraveBot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot', 'Google-Extended']) {
+  assert(robots.includes(bot), `robots missing ${bot}`)
 }
 
 console.log('check ok')

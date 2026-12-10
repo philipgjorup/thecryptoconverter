@@ -1,7 +1,14 @@
+export const SITE_ORIGIN = 'https://www.thecryptoconverter.com'
+
 export const PAGE_TITLE = 'Crypto Converter — BTC, ETH, SOL to USD, EUR, JPY'
 
+/** Visible lead under the converter. Longer than a search snippet on purpose. */
 export const PAGE_DESCRIPTION =
   'Convert Bitcoin, satoshis, Ethereum, Solana, and other coins you can spend into dollars, euro, pounds, yen, yuan, pesos, won, rupees, and other currencies. No account. Your amount stays in the browser.'
+
+/** Search snippet. Kept under 160 characters; the on-page lead stays the longer paragraph. */
+export const META_DESCRIPTION =
+  'Convert Bitcoin, satoshis, Ethereum, Solana and coins you spend into dollars, euro, pounds, yen and more. No account. The amount stays in your browser.'
 
 export const FAQ = [
   {
@@ -33,3 +40,45 @@ export const FAQ = [
 
 /** A labeled sponsor can be added later. Null means the page shows no sponsor and loads no third-party ad script. */
 export const SPONSOR: { name: string; url: string; line: string } | null = null
+
+export function pageJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        name: 'Crypto Converter',
+        url: `${SITE_ORIGIN}/`,
+        description: PAGE_DESCRIPTION,
+      },
+      {
+        '@type': 'WebApplication',
+        name: 'Crypto Converter',
+        url: `${SITE_ORIGIN}/`,
+        applicationCategory: 'FinanceApplication',
+        operatingSystem: 'Any',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        description: PAGE_DESCRIPTION,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Crypto Converter',
+            item: `${SITE_ORIGIN}/`,
+          },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: FAQ.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer },
+        })),
+      },
+    ],
+  }
+}

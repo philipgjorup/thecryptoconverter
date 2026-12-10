@@ -2,7 +2,7 @@
 
 An open-source converter for coins you can spend, priced in US dollars, euro, yen, yuan, British pounds, Australian and Canadian dollars, Costa Rican colón, Danish krone, Mexican, Argentine, and Colombian pesos, and the main Asian currencies.
 
-The live page is [thecryptoconverter.com](https://thecryptoconverter.com). The source is MIT licensed.
+The live page is [www.thecryptoconverter.com](https://www.thecryptoconverter.com). The source is MIT licensed. The first view is rendered on the server as 1 BTC in US dollars, from the same public price list. The amount a visitor types is applied in the browser after that and is still not sent anywhere.
 
 ## Coins
 
@@ -23,7 +23,7 @@ Two things do leave the browser:
 
 The live site will not load inside another page. Only this site’s own scripts can run, and a logo file is served so opening it cannot run code. A saved price list is shown only when it is a normal quote. A Bitcoin figure outside a very wide range is dropped, and the page asks for prices again. Nothing here is a wallet, and the amount you type is not part of the price request.
 
-To report a problem: [security.txt](https://thecryptoconverter.com/.well-known/security.txt).
+To report a problem: [security.txt](https://www.thecryptoconverter.com/.well-known/security.txt).
 
 ## Prices
 

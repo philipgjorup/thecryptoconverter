@@ -111,7 +111,7 @@ body::after {
 }
 
 body {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   text-rendering: optimizeLegibility;
 }
 
@@ -172,7 +172,7 @@ button {
 .logo {
   margin: 0;
   min-width: 0;
-  font-family: "Barlow Condensed", "Arial Narrow", "Franklin Gothic Medium", sans-serif;
+  font-family: var(--font-display), "Barlow Condensed", "Arial Narrow", "Franklin Gothic Medium", sans-serif;
   font-weight: 800;
   font-style: italic;
   font-size: clamp(2.8rem, 8vw, 5.6rem);
@@ -339,7 +339,7 @@ button {
 }
 
 .asset-title {
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-family: var(--font-display), "Barlow Condensed", "Arial Narrow", sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: clamp(1.8rem, 4vw, 2.4rem);
@@ -350,7 +350,7 @@ button {
 }
 
 .asset-title span {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
   font-style: normal;
   font-weight: 400;
   font-size: 12px;
@@ -440,6 +440,7 @@ button {
   right: -14%;
   width: min(72%, 460px);
   height: auto;
+  aspect-ratio: 560 / 715;
   pointer-events: none;
   user-select: none;
   opacity: var(--mark);
@@ -465,7 +466,7 @@ button {
 .also h2,
 .guide h2 {
   margin: 0;
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-family: var(--font-display), "Barlow Condensed", "Arial Narrow", sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: clamp(2.2rem, 5vw, 3.3rem);
@@ -497,7 +498,7 @@ button {
 
 .feature-value {
   margin: 8px 0 0;
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-family: var(--font-display), "Barlow Condensed", "Arial Narrow", sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: clamp(3.4rem, 9vw, 5.6rem);
@@ -667,6 +668,10 @@ button {
   margin-top: 42px;
 }
 
+.guide a {
+  color: var(--blue);
+}
+
 .guide-lead,
 .guide dd {
   margin: 0;
@@ -677,7 +682,7 @@ button {
 
 .guide dt {
   margin: 18px 0 6px;
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-family: var(--font-display), "Barlow Condensed", "Arial Narrow", sans-serif;
   font-style: italic;
   font-weight: 800;
   font-size: 1.35rem;
@@ -698,6 +703,20 @@ button {
   display: grid;
   grid-template-columns: 1fr 1fr;
   border-top: 1px solid var(--ink);
+}
+
+/* The other quotes are in the HTML. Phones keep them collapsed until Show.
+   A wide screen shows them before JavaScript, so opening them does not shift the page. */
+@media (max-width: 979px) {
+  .also:not(.is-open) .minor {
+    display: none;
+  }
+}
+
+@media (min-width: 980px) {
+  .also.is-ready:not(.is-open) .minor {
+    display: none;
+  }
 }
 
 .minor-quote {

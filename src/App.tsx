@@ -1,4 +1,6 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+'use client'
+
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import {
   ASSET_MAP,
   COINS,
@@ -50,6 +52,96 @@ function readFrom() {
 
 function defaultInto(fromId: string) {
   return ASSET_MAP[fromId]?.kind === 'coin' ? 'usd' : 'btc'
+}
+
+type Prefs = { amount: string; from: string; into: string }
+const SERVER_PREFS: Prefs = { amount: '1', from: 'btc', into: 'usd' }
+let prefCache: Prefs | null = null
+const prefListeners = new Set<() => void>()
+
+function subscribePrefs(listener: () => void) {
+  prefListeners.add(listener)
+  return () => prefListeners.delete(listener)
+}
+
+function currentPrefs(): Prefs {
+  if (!prefCache) {
+    const from = readFrom()
+    const next = { amount: readAmount(), from, into: readInto(from) }
+    prefCache =
+      next.amount === SERVER_PREFS.amount && next.from === SERVER_PREFS.from && next.into === SERVER_PREFS.into
+        ? SERVER_PREFS
+        : next
+  }
+  return prefCache
+}
+
+function savePrefs(next: Prefs) {
+  prefCache = next
+  try {
+    localStorage.setItem('rate:amount', next.amount)
+    localStorage.setItem('rate:from', next.from)
+    localStorage.setItem('rate:into', next.into)
+  } catch {
+    /* ignore */
+  }
+  for (const listener of prefListeners) listener()
+}
+
+let nightMemory: boolean | null = null
+const nightListeners = new Set<() => void>()
+
+function subscribeNight(listener: () => void) {
+  nightListeners.add(listener)
+  return () => nightListeners.delete(listener)
+}
+
+function currentNight() {
+  if (nightMemory != null) return nightMemory
+  return readNight()
+}
+
+function saveNight(next: boolean) {
+  nightMemory = next
+  try {
+    localStorage.setItem('rate:theme', next ? 'night' : 'day')
+  } catch {
+    /* the switch still works for this visit */
+  }
+  for (const listener of nightListeners) listener()
+}
+
+function subscribeNothing() {
+  return () => {}
+}
+
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia('(min-width: 980px)')
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+function readWide() {
+  return window.matchMedia('(min-width: 980px)').matches
+}
+
+let clockNow = 0
+
+function subscribeClock(onChange: () => void) {
+  const tick = () => {
+    clockNow = Date.now()
+    onChange()
+  }
+  const kick = window.setTimeout(tick, 0)
+  const id = window.setInterval(tick, 5000)
+  return () => {
+    window.clearTimeout(kick)
+    window.clearInterval(id)
+  }
+}
+
+function readClock() {
+  return clockNow
 }
 
 function readInto(fromId: string) {
@@ -110,7 +202,7 @@ const Spine = memo(function Spine() {
                     tabIndex={copy === 0 && loop === 0 ? undefined : -1}
                     aria-label={`${mark.name} on CoinGecko`}
                   >
-                    <img src={mark.src} alt="" width="28" height="28" />
+                    <img src={mark.src} alt="" width="28" height="28" loading="lazy" decoding="async" />
                   </a>
                 )),
               )}
@@ -131,15 +223,12 @@ function PriceClock({
   phase: 'loading' | 'ready' | 'error'
   source: Rates['source'] | null
 }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 5000)
-    return () => window.clearInterval(id)
-  }, [])
+  const now = useSyncExternalStore(subscribeClock, readClock, () => 0)
 
   const backup = source === 'daily backup'
-  const age = fetchedAt ? formatAge(fetchedAt, now) : null
-  const fresh = phase === 'ready' && fetchedAt != null && !backup && now - fetchedAt < 120_000
+  const age = fetchedAt == null || now === 0 ? null : formatAge(fetchedAt, now)
+  const fresh =
+    phase === 'ready' && fetchedAt != null && !backup && (now === 0 || now - fetchedAt < 120_000)
   const status = !fetchedAt
     ? phase === 'error'
       ? 'Prices didn’t load'
@@ -147,8 +236,10 @@ function PriceClock({
     : backup
       ? 'Daily backup'
       : phase === 'error'
-        ? `Offline · saved ${age}`
-        : `Updated ${age}`
+        ? `Offline · saved ${age ?? 'just now'}`
+        : age
+          ? `Updated ${age}`
+          : 'Updated'
 
   return (
     <>
@@ -161,24 +252,26 @@ function PriceClock({
   )
 }
 
-export function App() {
-  const [amount, setAmount] = useState(readAmount)
-  const [from, setFrom] = useState(readFrom)
-  const [into, setInto] = useState(() => readInto(readFrom()))
-  const [alsoOpen, setAlsoOpen] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 980px)').matches,
-  )
-  const [rates, setRates] = useState<Rates | null>(readCache)
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(readCache() ? 'ready' : 'loading')
+export function App({ initialRates }: { initialRates: Rates | null }) {
+  const prefs = useSyncExternalStore(subscribePrefs, currentPrefs, () => SERVER_PREFS)
+  const { amount, from, into } = prefs
+  const night = useSyncExternalStore(subscribeNight, currentNight, () => false)
+  const browser = useSyncExternalStore(subscribeNothing, () => true, () => false)
+  const wide = useSyncExternalStore(subscribeWide, readWide, () => false)
+  const [alsoChoice, setAlsoChoice] = useState<boolean | null>(null)
+  const alsoOpen = alsoChoice ?? wide
+  const wideReady = wide || alsoChoice !== null
+  const [rates, setRates] = useState<Rates | null>(initialRates)
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(initialRates ? 'ready' : 'loading')
   const [notice, setNotice] = useState<string | null>(null)
   const [hot, setHot] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [night, setNight] = useState(readNight)
   const inputRef = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
   const noticeTimer = useRef(0)
 
   useEffect(() => {
+    if (!browser) return
     const color = night ? '#090a07' : '#e8e6d8'
     const scheme = night ? 'dark' : 'light'
     document.documentElement.dataset.theme = night ? 'night' : 'day'
@@ -187,17 +280,7 @@ export function App() {
     if (theme) theme.content = color
     const schemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
     if (schemeMeta) schemeMeta.content = scheme
-  }, [night])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('rate:amount', amount)
-      localStorage.setItem('rate:from', from)
-      localStorage.setItem('rate:into', into)
-    } catch {
-      /* ignore */
-    }
-  }, [amount, from, into])
+  }, [night, browser])
 
   useEffect(() => {
     if (!pickerOpen) return
@@ -208,10 +291,6 @@ export function App() {
     list.scrollTop = Math.max(0, top - list.clientHeight / 2 + selected.offsetHeight / 2)
     selected.focus()
   }, [pickerOpen])
-
-  useEffect(() => {
-    setPickerOpen(false)
-  }, [from])
 
   useEffect(() => {
     if (!pickerOpen) return
@@ -249,6 +328,16 @@ export function App() {
       } catch (error) {
         if (stopped || (error instanceof DOMException && error.name === 'AbortError')) return
         if (mine !== generation) return
+        if (initialRates) {
+          setPhase('error')
+          return
+        }
+        const cached = readCache()
+        if (cached) {
+          setRates(cached)
+          setPhase('ready')
+          return
+        }
         setPhase('error')
       }
     }
@@ -274,9 +363,11 @@ export function App() {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('rate:refresh', refresh)
     }
-  }, [])
+  }, [initialRates])
 
   const parsed = parseAmount(amount)
+  const quoteText = (value: number | null, id: string) =>
+    value == null ? '—' : formatQuote(value, id, browser ? undefined : 'en-US')
   const source = ASSET_MAP[from]
   const targets = source.kind === 'coin' ? FIATS : COINS
   const featured = targets.find((asset) => asset.id === into) ?? targets[0]
@@ -305,13 +396,13 @@ export function App() {
   function chooseKind(kind: Kind) {
     if (source.kind === kind) return
     if (featured.kind === kind) {
-      setFrom(featured.id)
-      setInto(from)
+      savePrefs({ ...prefs, from: featured.id, into: from })
+      setPickerOpen(false)
       return
     }
     const nextFrom = kind === 'coin' ? 'btc' : 'usd'
-    setFrom(nextFrom)
-    setInto(defaultInto(nextFrom))
+    savePrefs({ ...prefs, from: nextFrom, into: defaultInto(nextFrom) })
+    setPickerOpen(false)
   }
 
   function showNotice(text: string) {
@@ -353,13 +444,7 @@ export function App() {
               className="theme-toggle"
               aria-pressed={night}
               onClick={() => {
-                const next = !night
-                setNight(next)
-                try {
-                  localStorage.setItem('rate:theme', next ? 'night' : 'day')
-                } catch {
-                  /* the switch still works for this visit */
-                }
+                saveNight(!night)
               }}
             >
               {night ? 'Day' : 'Night'}
@@ -390,7 +475,7 @@ export function App() {
               onFocus={(event) => event.currentTarget.select()}
               onChange={(event) => {
                 const next = event.target.value
-                if (/^[0-9.,\s']*$/.test(next) && next.length <= 24) setAmount(next)
+                if (/^[0-9.,\s']*$/.test(next) && next.length <= 24) savePrefs({ ...prefs, amount: next })
               }}
             />
 
@@ -441,7 +526,7 @@ export function App() {
                       aria-selected={asset.id === from}
                       className="asset-option"
                       onClick={() => {
-                        setFrom(asset.id)
+                        savePrefs({ ...prefs, from: asset.id })
                         setPickerOpen(false)
                       }}
                     >
@@ -457,7 +542,15 @@ export function App() {
           </section>
 
           <section className="field" aria-label={`In ${intoWords}`}>
-            <img className="sheet-mark" src="/marks/rider.png" alt="" />
+            <img
+              className="sheet-mark"
+              src="/marks/rider.webp"
+              alt=""
+              width={560}
+              height={715}
+              decoding="sync"
+              fetchPriority="high"
+            />
             <div className="field-body">
               <div className="field-head">
                 <h2>In {intoWords}</h2>
@@ -469,8 +562,8 @@ export function App() {
                 <p className="feature-kicker" translate="no">
                   {amount.trim() || '0'} {source.label} =
                 </p>
-                <p className={`feature-value ${lengthClass(featuredValue == null ? '—' : formatQuote(featuredValue, featured.id))}`} translate="no">
-                  {featuredValue == null ? '—' : formatQuote(featuredValue, featured.id)}
+                <p className={`feature-value ${lengthClass(quoteText(featuredValue, featured.id))}`} translate="no">
+                  {quoteText(featuredValue, featured.id)}
                 </p>
                 <p className="feature-name">
                   {featured.label} · {featured.name}
@@ -495,7 +588,7 @@ export function App() {
                       role="radio"
                       aria-checked={selected}
                       className="quote"
-                      onClick={() => setInto(asset.id)}
+                      onClick={() => savePrefs({ ...prefs, into: asset.id })}
                     >
                       <span className="quote-meta">
                         <span className="code" translate="no">
@@ -503,8 +596,8 @@ export function App() {
                         </span>
                         <span className="name">{asset.name}</span>
                       </span>
-                      <span className={`value ${lengthClass(value == null ? '—' : formatQuote(value, asset.id))}`} translate="no">
-                        {value == null ? '—' : formatQuote(value, asset.id)}
+                      <span className={`value ${lengthClass(quoteText(value, asset.id))}`} translate="no">
+                        {quoteText(value, asset.id)}
                       </span>
                     </button>
                   )
@@ -514,7 +607,10 @@ export function App() {
           </section>
         </div>
 
-        <section className="also" aria-label={`Same amount in ${sameWords}`}>
+        <section
+          className={`also${alsoOpen ? ' is-open' : ''}${wideReady ? ' is-ready' : ''}`}
+          aria-label={`Same amount in ${sameWords}`}
+        >
           <div className="also-head">
             <h2 id="also-title">Same amount in {sameWords}</h2>
             <button
@@ -522,13 +618,12 @@ export function App() {
               className="also-toggle"
               aria-expanded={alsoOpen}
               aria-controls="also-list"
-              onClick={() => setAlsoOpen((open) => !open)}
+              onClick={() => setAlsoChoice((open) => !(open ?? wide))}
             >
               {alsoOpen ? 'Hide' : 'Show'}
             </button>
           </div>
-          {alsoOpen && (
-            <div className="minor" id="also-list">
+          <div className="minor" id="also-list">
               {sameKind.map((asset) => {
                 const value = price(asset)
                 return (
@@ -536,21 +631,20 @@ export function App() {
                     key={asset.id}
                     type="button"
                     className="minor-quote"
-                    onClick={() => setFrom(asset.id)}
+                    onClick={() => savePrefs({ ...prefs, from: asset.id })}
                     aria-label={`Convert ${asset.name} instead`}
                   >
                     <span className="code" translate="no">
                       {asset.label}
                     </span>
-                    <span className={`value ${lengthClass(value == null ? '—' : formatQuote(value, asset.id))}`} translate="no">
-                      {value == null ? '—' : formatQuote(value, asset.id)}
+                    <span className={`value ${lengthClass(quoteText(value, asset.id))}`} translate="no">
+                      {quoteText(value, asset.id)}
                     </span>
                     <span className="name">{asset.name}</span>
                   </button>
                 )
               })}
             </div>
-          )}
         </section>
 
         <section className="guide" aria-label="About this crypto converter">

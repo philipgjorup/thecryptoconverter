@@ -1,7 +1,11 @@
 node_modules
 dist
+.next
+tsconfig.tsbuildinfo
 .vercel
 .DS_Store
 .env
 .env.*
 *.local
+.lh-before.json
+.lh-after.json
