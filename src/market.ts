@@ -80,11 +80,19 @@ const SATS_PER_BTC = 100_000_000
 
 export type Quote = Partial<Record<(typeof FIAT_IDS)[number], number>>
 
+export type RateSource = 'CoinGecko' | 'CoinLore' | 'daily backup'
+
 export type Rates = {
   fetchedAt: number
-  source: 'CoinGecko' | 'daily backup'
+  /** ISO time the figures were true. */
+  asOf?: string
+  source: RateSource
+  /** A fallback. The sheet must say when, not only that it is fresh. */
+  stale?: boolean
   coins: Partial<Record<string, Quote>>
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const CACHE_KEY = 'rate:prices:v1'
 const DAILY_USD = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json'
@@ -209,9 +217,10 @@ function positive(value: unknown): number | null {
 export function sanitizeRates(data: unknown): Rates | null {
   if (!data || typeof data !== 'object') return null
   const row = data as Record<string, unknown>
-  if (row.source !== 'CoinGecko' && row.source !== 'daily backup') return null
+  if (row.source !== 'CoinGecko' && row.source !== 'CoinLore' && row.source !== 'daily backup') return null
   if (typeof row.fetchedAt !== 'number' || !Number.isFinite(row.fetchedAt)) return null
   if (row.fetchedAt > Date.now() + 120_000) return null
+  if (Date.now() - row.fetchedAt > DAY_MS) return null
   if (!row.coins || typeof row.coins !== 'object') return null
   const incoming = row.coins as Record<string, unknown>
   const coins: Rates['coins'] = {}
@@ -221,7 +230,14 @@ export function sanitizeRates(data: unknown): Rates | null {
   }
   const btc = coins.btc?.usd
   if (btc == null || btc < BTC_USD_MIN || btc > BTC_USD_MAX) return null
-  return { fetchedAt: row.fetchedAt, source: row.source, coins }
+  const asOf = typeof row.asOf === 'string' ? row.asOf : undefined
+  return {
+    fetchedAt: row.fetchedAt,
+    ...(asOf ? { asOf } : {}),
+    source: row.source as RateSource,
+    stale: row.stale === true,
+    coins,
+  }
 }
 
 function quoteFrom(value: unknown): Quote | null {

@@ -71,6 +71,8 @@ assert(fresh?.coins.btc.usd === 76028 && fresh.coins.planted == null, 'drops an 
 assert(sanitizeRates({ fetchedAt: Date.now(), source: 'CoinGecko', coins: { btc: { usd: 1 } } }) === null, 'rejects a nonsense bitcoin price')
 assert(sanitizeRates({ fetchedAt: Date.now() + 1e10, source: 'CoinGecko', coins: { btc: { usd: 76028 } } }) === null, 'rejects a future stamp')
 assert(sanitizeRates({ fetchedAt: Date.now(), source: 'nope', coins: { btc: { usd: 76028 } } }) === null, 'rejects an unknown source')
+assert(sanitizeRates({ fetchedAt: Date.now() - 25 * 60 * 60 * 1000, source: 'CoinGecko', coins: { btc: { usd: 76028 } } }) === null, 'rejects a price older than a day')
+assert(sanitizeRates({ fetchedAt: Date.now(), source: 'CoinLore', coins: { btc: { usd: 76028 } } })?.source === 'CoinLore', 'keeps a CoinLore quote')
 
 const policy = fs.readFileSync('src/proxy.ts', 'utf8')
 for (const bit of ["script-src 'self'", "script-src-attr 'none'", "frame-ancestors 'none'", "object-src 'none'", "form-action 'none'"]) {
