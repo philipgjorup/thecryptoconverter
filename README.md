@@ -1,12 +1,12 @@
 # Crypto Converter
 
-An open-source converter for coins you can spend, priced in US dollars, euro, yen, yuan, British pounds, Australian and Canadian dollars, Costa Rican colón, Danish krone, Mexican, Argentine, and Colombian pesos, and the main Asian currencies.
+An open-source converter for coins you can spend, priced in US dollars, euro, yen, yuan, British pounds, Australian and Canadian dollars, Costa Rican colón, Danish krone, Mexican, Argentine, and Colombian pesos, the main Asian currencies, and the real, lira, naira, rand, hryvnia, and Swiss franc.
 
 The live page is [www.thecryptoconverter.com](https://www.thecryptoconverter.com). The source is MIT licensed. The first view is rendered on the server as 1 BTC in US dollars, from the same public price list. The amount a visitor types is applied in the browser after that and is still not sent anywhere.
 
 ## Coins
 
-Listed by market cap: Bitcoin, satoshis, Ethereum, Tether, BNB, USD Coin, Solana, TRON, Zcash, Monero, Dogecoin, Bitcoin Cash, Litecoin, Toncoin, Dash, and Zano.
+Listed by market cap: Bitcoin, satoshis, Ethereum, Tether, BNB, USD Coin, Solana, TRON, Zcash, Monero, Dogecoin, Bitcoin Cash, Litecoin, Toncoin, Bittensor, Dash, and Zano.
 
 Satoshis are bitcoin divided by 100,000,000. There is no separate satoshi market.
 
@@ -29,7 +29,7 @@ To report a problem: [security.txt](https://www.thecryptoconverter.com/.well-kno
 
 The server uses CoinGecko’s public `simple/price` API. A key is optional (`COINGECKO_API_KEY`). The page asks this site again about once a minute while it is open, and it skips a repeat if the last good answer was under 15 seconds ago. Where the prices come from, and what the terms allow, is written in `docs/RATES.md`.
 
-The number is an aggregated price, not the last trade on one exchange. A small difference against Binance, Kraken, or another book is normal. The sheet shows the source and how long ago it was fetched. **CoinGecko** means that API answered. **CoinLore** means CoinGecko did not and the second source did. **Daily backup** means neither live source answered: a note across the sheet says the figures can be a day old, and Toncoin and Zano can be missing. The Colombian peso uses that same daily dollar rate even when CoinGecko answers, because the minute-by-minute list has no peso. A saved figure older than a day is not shown.
+The number is an aggregated price, not the last trade on one exchange. A small difference against Binance, Kraken, or another book is normal. The sheet shows the source and how long ago it was fetched. **CoinGecko** means that API answered. **CoinLore** means CoinGecko did not and the second source did. **Daily backup** means neither live source answered: a note across the sheet says the figures can be a day old, and Toncoin, Bittensor, and Zano can be missing. The Colombian peso uses that same daily dollar rate even when CoinGecko answers, because the minute-by-minute list has no peso. A saved figure older than a day is not shown.
 
 To check a price, open the coin’s logo on a wide screen. It goes to that coin’s CoinGecko page. Satoshis open the Bitcoin page.
 

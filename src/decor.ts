@@ -12,4 +12,4 @@ export const SPINE_MARKS = COINS.filter((coin) => coin.id !== 'sats' && coin.mar
 }))
 
 /** Near-black or navy marks. Night mode puts these on a cream disc so the shape stays visible. */
-export const NIGHT_PLATE = new Set(['eth'])
+export const NIGHT_PLATE = new Set(['eth', 'tao'])

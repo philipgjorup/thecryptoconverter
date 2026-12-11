@@ -29,6 +29,7 @@ export const COINS: Asset[] = [
   { id: 'bch', label: 'BCH', name: 'Bitcoin Cash', kind: 'coin', gecko: 'bitcoin-cash', mark: '/marks/top/bch.svg' },
   { id: 'ltc', label: 'LTC', name: 'Litecoin', kind: 'coin', gecko: 'litecoin', mark: '/marks/top/ltc.svg' },
   { id: 'ton', label: 'TON', name: 'Toncoin', kind: 'coin', gecko: 'the-open-network', mark: '/marks/top/gram.png' },
+  { id: 'tao', label: 'TAO', name: 'Bittensor', kind: 'coin', gecko: 'bittensor', mark: '/marks/top/tao.svg' },
   { id: 'dash', label: 'DASH', name: 'Dash', kind: 'coin', gecko: 'dash', mark: '/marks/top/dash.svg' },
   { id: 'zano', label: 'ZANO', name: 'Zano', kind: 'coin', gecko: 'zano', mark: '/marks/zano.svg' },
 ]
@@ -56,6 +57,12 @@ export const FIATS: Asset[] = [
   { id: 'sgd', label: 'SGD', name: 'Singapore dollar', kind: 'fiat' },
   { id: 'hkd', label: 'HKD', name: 'Hong Kong dollar', kind: 'fiat' },
   { id: 'twd', label: 'TWD', name: 'Taiwan dollar', kind: 'fiat' },
+  { id: 'brl', label: 'BRL', name: 'Brazilian real', kind: 'fiat' },
+  { id: 'try', label: 'TRY', name: 'Turkish lira', kind: 'fiat' },
+  { id: 'ngn', label: 'NGN', name: 'Naira', kind: 'fiat' },
+  { id: 'zar', label: 'ZAR', name: 'Rand', kind: 'fiat' },
+  { id: 'uah', label: 'UAH', name: 'Hryvnia', kind: 'fiat' },
+  { id: 'chf', label: 'CHF', name: 'Swiss franc', kind: 'fiat' },
 ]
 
 export const ASSETS: Asset[] = [...COINS, ...FIATS]
@@ -64,10 +71,8 @@ export const ASSET_MAP: Record<string, Asset> = Object.fromEntries(
   ASSETS.map((asset) => [asset.id, asset]),
 )
 
-const FIAT_IDS = [
-  'usd', 'eur', 'jpy', 'cny', 'gbp', 'aud', 'cad', 'crc', 'dkk',
-  'mxn', 'ars', 'cop', 'krw', 'inr', 'idr', 'thb', 'vnd', 'php', 'myr', 'sgd', 'hkd', 'twd',
-] as const
+/** Same order as `FIATS`. A second hand-written list would drop a new currency at sanitize time. */
+const FIAT_IDS = FIATS.map((fiat) => fiat.id)
 
 const COINGECKO_IDS: Record<string, string> = Object.fromEntries(
   COINS.flatMap((coin) => (coin.gecko ? [[coin.id, coin.gecko]] : [])),

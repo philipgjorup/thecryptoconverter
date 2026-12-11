@@ -64,6 +64,7 @@ const COINLORE_SLUG: Record<string, string> = {
   bch: 'bitcoin-cash',
   ltc: 'litecoin',
   ton: 'toncoin',
+  tao: 'bittensor',
   dash: 'dash',
   zano: 'zano',
 }

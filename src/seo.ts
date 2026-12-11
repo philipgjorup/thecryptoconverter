@@ -24,7 +24,7 @@ export const FAQ = [
   {
     question: 'Which currencies does the converter include?',
     answer:
-      'US dollars, euro, yen, yuan, British pounds (GBP), Australian dollars (AUD), Canadian dollars (CAD), Costa Rican colón (CRC), Danish krone (DKK), Mexican peso (MXN), Argentine peso (ARS), Colombian peso (COP), Korean won (KRW), Indian rupee (INR), Indonesian rupiah (IDR), Thai baht (THB), Vietnamese dong (VND), Philippine peso (PHP), Malaysian ringgit (MYR), Singapore dollar (SGD), Hong Kong dollar (HKD), and Taiwan dollar (TWD).',
+      'US dollars, euro, yen, yuan, British pounds (GBP), Australian dollars (AUD), Canadian dollars (CAD), Costa Rican colón (CRC), Danish krone (DKK), Mexican peso (MXN), Argentine peso (ARS), Colombian peso (COP), Korean won (KRW), Indian rupee (INR), Indonesian rupiah (IDR), Thai baht (THB), Vietnamese dong (VND), Philippine peso (PHP), Malaysian ringgit (MYR), Singapore dollar (SGD), Hong Kong dollar (HKD), Taiwan dollar (TWD), Brazilian real (BRL), Turkish lira (TRY), Nigerian naira (NGN), South African rand (ZAR), Ukrainian hryvnia (UAH), and Swiss franc (CHF).',
   },
   {
     question: 'Does the amount I type get uploaded?',
@@ -34,7 +34,7 @@ export const FAQ = [
   {
     question: 'Where do the crypto prices come from?',
     answer:
-      'CoinGecko, refreshed about once a minute. If CoinGecko does not answer, the sheet names the fallback. A daily backup can be a day old, and Toncoin and Zano can be missing on it. The Colombian peso uses that daily dollar rate when CoinGecko answers, because the minute-by-minute list has no peso. A figure older than a day is not shown.',
+      'CoinGecko, refreshed about once a minute. If CoinGecko does not answer, the sheet names the fallback. A daily backup can be a day old, and Toncoin, Bittensor, and Zano can be missing on it. The Colombian peso uses that daily dollar rate when CoinGecko answers, because the minute-by-minute list has no peso. A figure older than a day is not shown.',
   },
 ] as const
 
