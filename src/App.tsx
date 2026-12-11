@@ -1,6 +1,7 @@
 'use client'
 
-import { memo, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
+import Link from 'next/link'
 import {
   ASSET_MAP,
   COINS,
@@ -113,6 +114,16 @@ function saveNight(next: boolean) {
 
 function subscribeNothing() {
   return () => {}
+}
+
+function subscribeQuery(onChange: () => void) {
+  window.addEventListener('popstate', onChange)
+  return () => window.removeEventListener('popstate', onChange)
+}
+
+function readQueryAmount() {
+  const raw = new URLSearchParams(window.location.search).get('amount')
+  return raw && /^[0-9.,\s']{1,24}$/.test(raw) ? raw : ''
 }
 
 function subscribeWide(onChange: () => void) {
@@ -282,8 +293,28 @@ function PriceClock({
   )
 }
 
-export function App({ initialRates }: { initialRates: Rates | null }) {
-  const prefs = useSyncExternalStore(subscribePrefs, currentPrefs, () => SERVER_PREFS)
+export function App({
+  initialRates,
+  seed,
+  lead,
+  extra,
+}: {
+  initialRates: Rates | null
+  /** Pair pages start on this pair. The home page leaves it unset and keeps the saved choice. */
+  seed?: { from: string; into: string }
+  lead?: ReactNode
+  extra?: ReactNode
+}) {
+  const stored = useSyncExternalStore(subscribePrefs, currentPrefs, () => SERVER_PREFS)
+  const queryAmount = useSyncExternalStore(subscribeQuery, readQueryAmount, () => '')
+  const pairKey = seed ? `${seed.from}:${seed.into}` : ''
+  const [override, setOverride] = useState<{ key: string; prefs: Prefs } | null>(null)
+  const seeded = !seed
+    ? null
+    : override?.key === pairKey
+      ? override.prefs
+      : { amount: queryAmount || '1', from: seed.from, into: seed.into }
+  const prefs = seeded ?? stored
   const { amount, from, into } = prefs
   const night = useSyncExternalStore(subscribeNight, currentNight, () => false)
   const browser = useSyncExternalStore(subscribeNothing, () => true, () => false)
@@ -428,15 +459,20 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
     }
   }
 
+  function commit(next: Prefs) {
+    if (seed) setOverride({ key: pairKey, prefs: next })
+    savePrefs(next)
+  }
+
   function chooseKind(kind: Kind) {
     if (source.kind === kind) return
     if (featured.kind === kind) {
-      savePrefs({ ...prefs, from: featured.id, into: from })
+      commit({ ...prefs, from: featured.id, into: from })
       setPickerOpen(false)
       return
     }
     const nextFrom = kind === 'coin' ? 'btc' : 'usd'
-    savePrefs({ ...prefs, from: nextFrom, into: defaultInto(nextFrom) })
+    commit({ ...prefs, from: nextFrom, into: defaultInto(nextFrom) })
     setPickerOpen(false)
   }
 
@@ -462,9 +498,15 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
 
       <main className="sheet">
         <header className="top">
-          <h1 className="logo">
-            <span>Crypto</span> <span>converter</span>
-          </h1>
+          {seed ? (
+            <Link className="logo" href="/" prefetch={false}>
+              <span>Crypto</span> <span>converter</span>
+            </Link>
+          ) : (
+            <h1 className="logo">
+              <span>Crypto</span> <span>converter</span>
+            </h1>
+          )}
           <div className={rates?.source === 'daily backup' ? 'status is-backup' : 'status'}>
             <PriceClock
               fetchedAt={rates?.fetchedAt ?? null}
@@ -493,6 +535,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
             CoinGecko didn’t answer. These figures are from the daily backup and can be a day old.
           </p>
         )}
+        {lead}
 
         <div className="workspace">
           <section className="controls" aria-label="Amount">
@@ -512,7 +555,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
               onFocus={(event) => event.currentTarget.select()}
               onChange={(event) => {
                 const next = event.target.value
-                if (/^[0-9.,\s']*$/.test(next) && next.length <= 24) savePrefs({ ...prefs, amount: next })
+                if (/^[0-9.,\s']*$/.test(next) && next.length <= 24) commit({ ...prefs, amount: next })
               }}
             />
 
@@ -563,7 +606,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
                       aria-selected={asset.id === from}
                       className="asset-option"
                       onClick={() => {
-                        savePrefs({ ...prefs, from: asset.id })
+                        commit({ ...prefs, from: asset.id })
                         setPickerOpen(false)
                       }}
                     >
@@ -625,7 +668,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
                       role="radio"
                       aria-checked={selected}
                       className="quote"
-                      onClick={() => savePrefs({ ...prefs, into: asset.id })}
+                      onClick={() => commit({ ...prefs, into: asset.id })}
                     >
                       <span className="quote-meta">
                         <span className="code" translate="no">
@@ -668,7 +711,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
                     key={asset.id}
                     type="button"
                     className="minor-quote"
-                    onClick={() => savePrefs({ ...prefs, from: asset.id })}
+                    onClick={() => commit({ ...prefs, from: asset.id })}
                     aria-label={`Convert ${asset.name} instead`}
                   >
                     <span className="code" translate="no">
@@ -684,6 +727,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
             </div>
         </section>
 
+        {extra ?? (
         <section className="guide" aria-label="About this crypto converter">
           <h2>Questions people ask</h2>
           <p className="guide-lead">{PAGE_DESCRIPTION}</p>
@@ -696,6 +740,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
             ))}
           </dl>
         </section>
+        )}
 
         <footer>
           {SPONSOR && (
@@ -709,7 +754,7 @@ export function App({ initialRates }: { initialRates: Rates | null }) {
           )}
           <p>
             {rates?.source === 'daily backup' ? (
-              'CoinGecko didn’t answer, so these are backup prices and can be a day old. TON and ZANO may be missing.'
+              'CoinGecko didn’t answer, so these are backup prices and can be a day old. TON, TAO and ZANO may be missing.'
             ) : rates?.source === 'CoinLore' ? (
               <>
                 Data provided by{' '}

@@ -1,1 +1,1 @@
-export { loadPublishedRates } from './rates'
+export { loadPairRates, loadPublishedRates } from './rates'

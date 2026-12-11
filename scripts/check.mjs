@@ -13,7 +13,7 @@ await esbuild.build({
   outfile,
 })
 
-const { parseAmount, convert, formatQuote, sanitizeRates } = await import(pathToFileURL(outfile).href)
+const { parseAmount, convert, formatQuote, sanitizeRates, COINS, FIATS } = await import(pathToFileURL(outfile).href)
 
 const rates = {
   fetchedAt: 0,
@@ -73,12 +73,27 @@ assert(sanitizeRates({ fetchedAt: Date.now() + 1e10, source: 'CoinGecko', coins:
 assert(sanitizeRates({ fetchedAt: Date.now(), source: 'nope', coins: { btc: { usd: 76028 } } }) === null, 'rejects an unknown source')
 assert(sanitizeRates({ fetchedAt: Date.now() - 25 * 60 * 60 * 1000, source: 'CoinGecko', coins: { btc: { usd: 76028 } } }) === null, 'rejects a price older than a day')
 assert(sanitizeRates({ fetchedAt: Date.now(), source: 'CoinLore', coins: { btc: { usd: 76028 } } })?.source === 'CoinLore', 'keeps a CoinLore quote')
+assert(COINS.some((coin) => coin.id === 'tao' && coin.gecko === 'bittensor'), 'bittensor is on the sheet')
+for (const id of ['brl', 'try', 'ngn', 'zar', 'uah', 'chf']) {
+  assert(FIATS.some((fiat) => fiat.id === id), `missing ${id}`)
+}
+const quoted = sanitizeRates({
+  fetchedAt: Date.now(),
+  source: 'CoinGecko',
+  coins: { btc: { usd: 76028, brl: 400000, chf: 70000 }, tao: { usd: 144 } },
+})
+assert(quoted?.coins.btc.brl === 400000 && quoted.coins.btc.chf === 70000 && quoted.coins.tao.usd === 144, 'new quotes survive')
 
 const policy = fs.readFileSync('src/proxy.ts', 'utf8')
 for (const bit of ["script-src 'self'", "script-src-attr 'none'", "frame-ancestors 'none'", "object-src 'none'", "form-action 'none'"]) {
   assert(policy.includes(bit), `policy missing ${bit}`)
 }
-assert(!policy.includes("script-src 'unsafe-inline'"), 'scripts stay off unsafe-inline')
+assert(!policy.includes("script-src 'unsafe-inline'"), 'unsafe-inline is not the whole script policy')
+const scriptSrcs = [...policy.matchAll(/script-src[^;\n]*/g)].map((match) => match[0])
+const opened = scriptSrcs.filter((directive) => directive.includes('unsafe-inline'))
+assert(opened.length === 1 && opened[0].includes("'self'") && !opened[0].includes('http'), 'only cached pages allow same-origin inline scripts')
+assert(scriptSrcs.some((directive) => directive.includes("'nonce-")), 'the home page keeps a per-request nonce')
+assert(!scriptSrcs.some((directive) => directive.includes('strict-dynamic')), 'a host-ignoring script keyword would block theme.js')
 assert(policy.includes('style-src \'self\' \'unsafe-inline\''), 'styles keep the inline exception')
 assert(policy.includes("connect-src 'self'"), 'prices stay on this origin')
 assert(!policy.includes('api.coingecko.com') && !policy.includes('jsdelivr'), 'the browser is not allowed to call the price hosts')
@@ -109,7 +124,13 @@ const app = fs.readFileSync('src/App.tsx', 'utf8')
 const layout = fs.readFileSync('src/app/layout.tsx', 'utf8')
 const page = fs.readFileSync('src/app/page.tsx', 'utf8')
 assert(layout.includes('PAGE_TITLE') && layout.includes('META_DESCRIPTION'), 'title and description are in the layout')
+assert(!layout.includes('force-dynamic') && !layout.includes('headers('), 'the root layout can be cached with the pair pages')
+assert(page.includes("dynamic = 'force-dynamic'"), 'the home page still renders a fresh price')
 assert(page.includes('canonical:') && page.includes('SITE_ORIGIN') && page.includes('pageJsonLd'), 'home page sets the canonical and the graph')
+assert(fs.readFileSync('src/app/[pair]/page.tsx', 'utf8').includes('revalidate = 600'), 'pair pages revalidate within the hour')
+assert(fs.readFileSync('src/app/[pair]/page.tsx', 'utf8').includes('loadPairRates'), 'pair pages keep the ten minute sheet')
+assert(fs.readFileSync('next.config.ts', 'utf8').includes('skipTrailingSlashRedirect: true'), 'the proxy can 301 before the slash bounce')
+assert(policy.includes('sitemapIndex'), 'sitemap.xml is the index')
 assert(app.includes('PAGE_DESCRIPTION') && app.includes('FAQ.map') && app.includes('<dt>'), 'the FAQ is on the page')
 assert(!app.includes('id="about"') && !layout.includes('#about'), 'no hidden duplicate')
 const graph = JSON.stringify(pageJsonLd())

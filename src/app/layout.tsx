@@ -1,13 +1,9 @@
 /* eslint-disable @next/next/no-sync-scripts -- theme.js must block so document.write sets the phone bar during parse */
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
-import { headers } from 'next/headers'
 import { META_DESCRIPTION, PAGE_TITLE, SITE_ORIGIN } from '../seo'
 import { VisitSlot } from '../visit-slot'
 import '../styles.css'
-
-// A nonce is unique per request, so the document cannot be a static file.
-export const dynamic = 'force-dynamic'
 
 const display = localFont({
   src: '../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2',
@@ -74,14 +70,11 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 }
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const nonce = (await headers()).get('x-nonce') ?? undefined
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${mono.variable}`} suppressHydrationWarning>
-      <link rel="preload" as="image" href="/marks/rider.webp" fetchPriority="high" />
-      <script src="/theme.js" nonce={nonce} />
+      <script src="/theme.js" />
       <style
-        nonce={nonce}
         dangerouslySetInnerHTML={{
           __html:
             'html,body{background:#e8e6d8}html[data-theme="night"],html[data-theme="night"] body{background:#090a07}',
