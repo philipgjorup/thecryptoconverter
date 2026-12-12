@@ -103,7 +103,7 @@ describe('pair pages', () => {
       assert.ok(model.description.length <= 160, `${pair.slug} description is ${model.description.length}`)
       assert.equal(titles.has(model.title), false, model.title)
       titles.add(model.title)
-      assert.equal(model.h1, model.title)
+      assert.equal(model.h1, `${model.from.label} to ${model.to.label}`)
       assert.match(model.answer, /1 .+ = .+ updated 23:41 UTC/)
       const fp = bare(pair.slug, `${model.explainer.join('\n')}\n${model.faq.map((item) => item.question + item.answer).join('\n')}`)
       const prev = seen.get(fp)

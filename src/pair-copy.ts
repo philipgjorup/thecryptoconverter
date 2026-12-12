@@ -514,7 +514,7 @@ export function pairModel(pair: ListedPair, rate: RateView): PairModel {
     toNote,
     title,
     description: pairDescription(from, to, fromNote, toNote, rate),
-    h1: title,
+    h1: `${from.label} to ${to.label}`,
     answer: answerLine(from, to, rate),
     explainer: [
       directionParagraph(from, to, fromNote, toNote),
